@@ -102,8 +102,12 @@ export default function InventoryScreen() {
     <View style={[styles.container, { paddingTop: topPad }]}>
       {/* Header */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Inventory</Text>
+        <View style={styles.logoRow}>
+          <Image
+            source={require("@/assets/images/logo.png")}
+            style={styles.logo}
+            resizeMode="contain"
+          />
           <Text style={styles.subtitle}>
             {materials.length} materials
             {lowStockCount > 0 ? ` · ${lowStockCount} low stock` : ""}
@@ -197,11 +201,13 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     paddingTop: 8,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: C.text,
-    fontFamily: "Inter_700Bold",
+  logoRow: {
+    flex: 1,
+    gap: 2,
+  },
+  logo: {
+    width: 160,
+    height: 48,
   },
   subtitle: {
     fontSize: 13,
