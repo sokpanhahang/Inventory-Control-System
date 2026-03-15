@@ -8,14 +8,16 @@ import {
   Platform,
   Alert,
   ActivityIndicator,
+  Image,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
-import { getMaterial, getTransactions, deleteMaterial } from "@/lib/api";
+import { getMaterial, getTransactions, deleteMaterial, updateMaterial } from "@/lib/api";
 import type { Transaction } from "@/lib/types";
 
 const C = Colors.light;
@@ -62,6 +64,7 @@ export default function MaterialDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
+  const [updatingImage, setUpdatingImage] = useState(false);
 
   const { data: material, isLoading: loadMat } = useQuery({
     queryKey: ["material", id],
@@ -72,6 +75,70 @@ export default function MaterialDetailScreen() {
     queryKey: ["transactions", id],
     queryFn: () => getTransactions(Number(id)),
   });
+
+  const handleChangeImage = async () => {
+    Alert.alert("Change Photo", "Choose how to add a photo", [
+      {
+        text: "Camera",
+        onPress: async () => {
+          const { status } = await ImagePicker.requestCameraPermissionsAsync();
+          if (status !== "granted") {
+            Alert.alert("Permission needed", "Please allow camera access.");
+            return;
+          }
+          const result = await ImagePicker.launchCameraAsync({
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.5,
+            base64: true,
+          });
+          if (!result.canceled && result.assets[0]?.base64) {
+            saveImage(`data:image/jpeg;base64,${result.assets[0].base64}`);
+          }
+        },
+      },
+      {
+        text: "Photo Library",
+        onPress: async () => {
+          const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+          if (status !== "granted") {
+            Alert.alert("Permission needed", "Please allow photo library access.");
+            return;
+          }
+          const result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.5,
+            base64: true,
+          });
+          if (!result.canceled && result.assets[0]?.base64) {
+            saveImage(`data:image/jpeg;base64,${result.assets[0].base64}`);
+          }
+        },
+      },
+      {
+        text: "Remove Photo",
+        style: "destructive",
+        onPress: () => saveImage(null),
+      },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
+
+  const saveImage = async (imageBase64: string | null) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setUpdatingImage(true);
+    try {
+      await updateMaterial(Number(id), { imageBase64 });
+      qc.invalidateQueries({ queryKey: ["material", id] });
+      qc.invalidateQueries({ queryKey: ["materials"] });
+    } catch {
+      Alert.alert("Error", "Failed to update photo.");
+    } finally {
+      setUpdatingImage(false);
+    }
+  };
 
   const handleDelete = () => {
     Alert.alert("Delete Material", `Are you sure you want to delete "${material?.name}"?`, [
@@ -142,6 +209,28 @@ export default function MaterialDetailScreen() {
           { paddingBottom: Platform.OS === "web" ? 40 : 40 + insets.bottom },
         ]}
       >
+        {/* Image Section */}
+        <Pressable onPress={handleChangeImage} style={styles.imageContainer}>
+          {updatingImage ? (
+            <View style={styles.imagePlaceholder}>
+              <ActivityIndicator color={C.tint} />
+            </View>
+          ) : material.imageBase64 ? (
+            <>
+              <Image source={{ uri: material.imageBase64 }} style={styles.materialImage} />
+              <View style={styles.imageEditBadge}>
+                <Feather name="camera" size={14} color="#fff" />
+                <Text style={styles.imageEditText}>Edit</Text>
+              </View>
+            </>
+          ) : (
+            <View style={styles.imagePlaceholder}>
+              <Feather name="camera" size={28} color={C.textMuted} />
+              <Text style={styles.imagePlaceholderText}>Add a photo</Text>
+            </View>
+          )}
+        </Pressable>
+
         {/* Stock Card */}
         <View style={styles.stockCard}>
           <View style={styles.stockCardTop}>
@@ -267,6 +356,49 @@ const styles = StyleSheet.create({
   scroll: {
     paddingHorizontal: 20,
     gap: 16,
+  },
+  imageContainer: {
+    width: "100%",
+    height: 200,
+    borderRadius: 18,
+    overflow: "hidden",
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderColor: C.borderLight,
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  materialImage: {
+    width: "100%",
+    height: "100%",
+    resizeMode: "cover",
+  },
+  imageEditBadge: {
+    position: "absolute",
+    bottom: 12,
+    right: 12,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    borderRadius: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  imageEditText: {
+    color: "#fff",
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+  },
+  imagePlaceholder: {
+    alignItems: "center",
+    gap: 8,
+  },
+  imagePlaceholderText: {
+    fontSize: 14,
+    color: C.textMuted,
+    fontFamily: "Inter_400Regular",
   },
   stockCard: {
     backgroundColor: C.surface,

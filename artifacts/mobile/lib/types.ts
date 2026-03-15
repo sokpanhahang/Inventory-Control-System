@@ -6,6 +6,7 @@ export interface Material {
   currentStock: number;
   minStock: number;
   category?: string;
+  imageBase64?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -17,6 +18,7 @@ export interface CreateMaterialRequest {
   currentStock: number;
   minStock: number;
   category?: string;
+  imageBase64?: string;
 }
 
 export interface Transaction {

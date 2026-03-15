@@ -9,6 +9,7 @@ import {
   Platform,
   RefreshControl,
   ActivityIndicator,
+  Image,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -42,13 +43,17 @@ function MaterialCard({ item, onPress }: { item: Material; onPress: () => void }
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
     >
       <View style={styles.cardLeft}>
-        <View style={[styles.iconBox, { backgroundColor: isLow ? C.warningLight : "#EBF4FF" }]}>
-          <MaterialCommunityIcons
-            name="package-variant-closed"
-            size={22}
-            color={isLow ? C.warning : C.tint}
-          />
-        </View>
+        {item.imageBase64 ? (
+          <Image source={{ uri: item.imageBase64 }} style={styles.cardImage} />
+        ) : (
+          <View style={[styles.iconBox, { backgroundColor: isLow ? C.warningLight : "#EBF4FF" }]}>
+            <MaterialCommunityIcons
+              name="package-variant-closed"
+              size={22}
+              color={isLow ? C.warning : C.tint}
+            />
+          </View>
+        )}
         <View style={styles.cardContent}>
           <Text style={styles.cardName} numberOfLines={1}>{item.name}</Text>
           {item.category ? (
@@ -279,6 +284,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
+  },
+  cardImage: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    resizeMode: "cover",
   },
   cardContent: {
     flex: 1,

@@ -9,11 +9,13 @@ import {
   Platform,
   Alert,
   KeyboardAvoidingView,
+  Image,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
 import { useQueryClient } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
 import { createMaterial } from "@/lib/api";
@@ -53,9 +55,60 @@ export default function AddMaterialScreen() {
   const [currentStock, setCurrentStock] = useState("");
   const [minStock, setMinStock] = useState("");
   const [category, setCategory] = useState("");
+  const [imageBase64, setImageBase64] = useState<string | null>(null);
+  const [imageUri, setImageUri] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
+
+  const handlePickImage = async () => {
+    Haptics.selectionAsync();
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
+      Alert.alert("Permission needed", "Please allow access to your photo library.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+      base64: true,
+    });
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      setImageUri(asset.uri);
+      setImageBase64(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : null);
+    }
+  };
+
+  const handleTakePhoto = async () => {
+    Haptics.selectionAsync();
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== "granted") {
+      Alert.alert("Permission needed", "Please allow access to your camera.");
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+      base64: true,
+    });
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      setImageUri(asset.uri);
+      setImageBase64(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : null);
+    }
+  };
+
+  const handleImagePress = () => {
+    Alert.alert("Add Photo", "Choose how to add a photo", [
+      { text: "Camera", onPress: handleTakePhoto },
+      { text: "Photo Library", onPress: handlePickImage },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
 
   const handleSubmit = async () => {
     if (!name.trim()) {
@@ -87,6 +140,7 @@ export default function AddMaterialScreen() {
         currentStock: cs,
         minStock: ms,
         category: category.trim() || undefined,
+        imageBase64: imageBase64 ?? undefined,
       });
       qc.invalidateQueries({ queryKey: ["materials"] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -133,6 +187,29 @@ export default function AddMaterialScreen() {
           ]}
           keyboardShouldPersistTaps="handled"
         >
+          {/* Image Picker */}
+          <FormField label="Photo">
+            <Pressable onPress={handleImagePress} style={styles.imagePicker}>
+              {imageUri ? (
+                <>
+                  <Image source={{ uri: imageUri }} style={styles.imagePreview} />
+                  <View style={styles.imageOverlay}>
+                    <Feather name="camera" size={20} color="#fff" />
+                    <Text style={styles.imageOverlayText}>Change</Text>
+                  </View>
+                </>
+              ) : (
+                <View style={styles.imagePlaceholder}>
+                  <View style={styles.imagePlaceholderIcon}>
+                    <Feather name="camera" size={28} color={C.tint} />
+                  </View>
+                  <Text style={styles.imagePlaceholderText}>Add a photo</Text>
+                  <Text style={styles.imagePlaceholderSub}>Tap to choose from library or camera</Text>
+                </View>
+              )}
+            </Pressable>
+          </FormField>
+
           <FormField label="Name" required>
             <TextInput
               style={styles.input}
@@ -281,6 +358,63 @@ const styles = StyleSheet.create({
   },
   required: {
     color: C.danger,
+  },
+  imagePicker: {
+    borderRadius: 16,
+    overflow: "hidden",
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderStyle: "dashed",
+    height: 160,
+  },
+  imagePreview: {
+    width: "100%",
+    height: "100%",
+    resizeMode: "cover",
+  },
+  imageOverlay: {
+    position: "absolute",
+    bottom: 10,
+    right: 10,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    borderRadius: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  imageOverlayText: {
+    color: "#fff",
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+  },
+  imagePlaceholder: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  imagePlaceholderIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: "#EBF4FF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 2,
+  },
+  imagePlaceholderText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: C.textSecondary,
+    fontFamily: "Inter_600SemiBold",
+  },
+  imagePlaceholderSub: {
+    fontSize: 12,
+    color: C.textMuted,
+    fontFamily: "Inter_400Regular",
   },
   input: {
     backgroundColor: C.surface,

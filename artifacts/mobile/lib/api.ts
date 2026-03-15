@@ -38,7 +38,7 @@ export function createMaterial(data: CreateMaterialRequest): Promise<Material> {
   });
 }
 
-export function updateMaterial(id: number, data: Partial<CreateMaterialRequest>): Promise<Material> {
+export function updateMaterial(id: number, data: Partial<CreateMaterialRequest> & { imageBase64?: string | null }): Promise<Material> {
   return request<Material>(`/materials/${id}`, {
     method: "PUT",
     body: JSON.stringify(data),

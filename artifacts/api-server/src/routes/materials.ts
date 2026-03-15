@@ -6,6 +6,8 @@ import { z } from "zod";
 
 const router: IRouter = Router();
 
+// Increase body size limit for base64 images is handled at app level
+
 router.get("/materials", async (_req, res) => {
   try {
     const materials = await db.select().from(materialsTable).orderBy(materialsTable.name);
@@ -36,6 +38,7 @@ const createSchema = z.object({
   currentStock: z.number().min(0),
   minStock: z.number().min(0),
   category: z.string().optional(),
+  imageBase64: z.string().optional(),
 });
 
 router.post("/materials", async (req, res) => {
@@ -50,6 +53,7 @@ router.post("/materials", async (req, res) => {
       currentStock: String(data.currentStock),
       minStock: String(data.minStock),
       category: data.category,
+      imageBase64: data.imageBase64,
     }).returning();
     res.status(201).json(formatMaterial(material));
   } catch (err) {
@@ -65,6 +69,7 @@ const updateSchema = z.object({
   currentStock: z.number().min(0).optional(),
   minStock: z.number().min(0).optional(),
   category: z.string().optional(),
+  imageBase64: z.string().nullable().optional(),
 });
 
 router.put("/materials/:id", async (req, res) => {
@@ -83,6 +88,7 @@ router.put("/materials/:id", async (req, res) => {
     if (data.currentStock !== undefined) updateData.currentStock = String(data.currentStock);
     if (data.minStock !== undefined) updateData.minStock = String(data.minStock);
     if (data.category !== undefined) updateData.category = data.category;
+    if ("imageBase64" in data) updateData.imageBase64 = data.imageBase64 ?? null;
 
     const [material] = await db.update(materialsTable).set(updateData).where(eq(materialsTable.id, id)).returning();
     if (!material) return void res.status(404).json({ error: "Not found" });
@@ -114,6 +120,7 @@ function formatMaterial(m: typeof materialsTable.$inferSelect) {
     currentStock: parseFloat(m.currentStock ?? "0"),
     minStock: parseFloat(m.minStock ?? "0"),
     category: m.category ?? undefined,
+    imageBase64: m.imageBase64 ?? undefined,
     createdAt: m.createdAt.toISOString(),
     updatedAt: m.updatedAt.toISOString(),
   };
