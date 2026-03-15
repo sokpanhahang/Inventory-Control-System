@@ -108,6 +108,7 @@ export default function InventoryScreen() {
             style={styles.logo}
             resizeMode="contain"
           />
+          <Text style={styles.pageTitle}>GID's INVENTORY TRACKING</Text>
           <Text style={styles.subtitle}>
             {materials.length} materials
             {lowStockCount > 0 ? ` · ${lowStockCount} low stock` : ""}
@@ -209,11 +210,19 @@ const styles = StyleSheet.create({
     width: 160,
     height: 48,
   },
+  pageTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: C.tint,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.5,
+    marginTop: 2,
+  },
   subtitle: {
     fontSize: 13,
     color: C.textMuted,
     fontFamily: "Inter_400Regular",
-    marginTop: 2,
+    marginTop: 1,
   },
   addButton: {
     width: 40,
