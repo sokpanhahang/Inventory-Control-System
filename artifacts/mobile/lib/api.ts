@@ -5,7 +5,8 @@ import type {
   CreateTransactionRequest,
 } from "./types";
 
-const BASE = `${process.env.EXPO_PUBLIC_DOMAIN ?? ""}/api`;
+const domain = process.env.EXPO_PUBLIC_DOMAIN ?? "";
+const BASE = `${domain && !domain.startsWith("http") ? `https://${domain}` : domain}/api`;
 
 async function request<T>(
   path: string,
