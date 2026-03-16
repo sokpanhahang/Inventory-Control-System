@@ -20,39 +20,43 @@ import type { Transaction } from "@/lib/types";
 
 const C = Colors.light;
 
-function formatDate(iso: string) {
+function formatTime(iso: string) {
   const d = new Date(iso);
   const now = new Date();
-  const diffMs = now.getTime() - d.getTime();
-  const diffMin = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMin / 60);
-  const diffDays = Math.floor(diffHours / 24);
-
+  const diffMin = Math.floor((now.getTime() - d.getTime()) / 60000);
   if (diffMin < 1) return "Just now";
   if (diffMin < 60) return `${diffMin}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays === 1) return "Yesterday";
-  if (diffDays < 7) return `${diffDays}d ago`;
+  const h = Math.floor(diffMin / 60);
+  if (h < 24) return `${h}h ago`;
+  const days = Math.floor(h / 24);
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days}d ago`;
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-function TransactionRow({ item }: { item: Transaction }) {
+function TxCard({ item }: { item: Transaction }) {
   const isIn = item.type === "in";
   return (
-    <View style={styles.row}>
-      <View style={[styles.rowIndicator, { backgroundColor: isIn ? C.stockIn : C.stockOut }]} />
-      <View style={styles.rowContent}>
-        <Text style={styles.rowMaterial} numberOfLines={1}>{item.materialName}</Text>
-        {item.note ? (
-          <Text style={styles.rowNote} numberOfLines={1}>{item.note}</Text>
-        ) : null}
-      </View>
-      <View style={styles.rowRight}>
-        <Text style={[styles.qty, { color: isIn ? C.stockIn : C.stockOut }]}>
-          {isIn ? "+" : "−"}{item.quantity}
+    <View style={[styles.txCard, { backgroundColor: isIn ? C.surface : C.cardDark }]}>
+      <View style={styles.txCardTop}>
+        <View style={[styles.txTypeBadge, { backgroundColor: isIn ? C.cardYellow : C.cardOrange }]}>
+          <Text style={styles.txTypeText}>{isIn ? "IN" : "OUT"}</Text>
+        </View>
+        <Text style={[styles.txTime, { color: isIn ? C.textMuted : "#8E8E93" }]}>
+          {formatTime(item.createdAt)}
         </Text>
-        <Text style={styles.rowDate}>{formatDate(item.createdAt)}</Text>
       </View>
+      <Text style={[styles.txMaterial, { color: isIn ? C.text : "#FFFFFF" }]} numberOfLines={1}>
+        {item.materialName}
+      </Text>
+      {item.note ? (
+        <Text style={[styles.txNote, { color: isIn ? C.textMuted : "#8E8E93" }]} numberOfLines={1}>
+          {item.note}
+        </Text>
+      ) : null}
+      <Text style={[styles.txQty, { color: isIn ? C.tint : C.cardYellow }]}>
+        {isIn ? "+" : "−"}{item.quantity} units
+      </Text>
     </View>
   );
 }
@@ -93,7 +97,6 @@ export default function HistoryScreen() {
 
   const filtered = filter === "all" ? transactions : transactions.filter((t) => t.type === filter);
   const groups = groupByDate(filtered);
-
   const topPad = Platform.OS === "web" ? 67 : insets.top;
 
   const flatData: Array<{ type: "header"; title: string } | { type: "item"; item: Transaction }> = [];
@@ -104,81 +107,106 @@ export default function HistoryScreen() {
     }
   }
 
+  const todayIn = transactions.filter((t) => {
+    const isToday = new Date(t.createdAt).toDateString() === new Date().toDateString();
+    return isToday && t.type === "in";
+  }).length;
+  const todayOut = transactions.filter((t) => {
+    const isToday = new Date(t.createdAt).toDateString() === new Date().toDateString();
+    return isToday && t.type === "out";
+  }).length;
+
   return (
     <View style={[styles.container, { paddingTop: topPad }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>History</Text>
-          <Text style={styles.subtitle}>{transactions.length} transactions</Text>
-        </View>
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.push("/transaction/add");
-          }}
-          style={({ pressed }) => [styles.addBtn, pressed && { opacity: 0.7 }]}
-        >
-          <Feather name="plus" size={18} color="#fff" />
-        </Pressable>
-      </View>
+      <FlatList
+        data={flatData}
+        keyExtractor={(item, idx) =>
+          item.type === "header" ? `h-${item.title}-${idx}` : `t-${item.item.id}`
+        }
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={C.tint} />
+        }
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: Platform.OS === "web" ? 120 : 100 + insets.bottom },
+        ]}
+        ListHeaderComponent={
+          <>
+            {/* Header */}
+            <View style={styles.header}>
+              <View>
+                <Text style={styles.title}>Overview</Text>
+                <Text style={styles.subtitle}>{transactions.length} total transactions</Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push("/transaction/add");
+                }}
+                style={({ pressed }) => [styles.addBtn, pressed && { opacity: 0.8 }]}
+              >
+                <Feather name="plus" size={20} color={C.background} />
+              </Pressable>
+            </View>
 
-      <View style={styles.divider} />
+            {/* Today Summary Cards */}
+            <View style={styles.summaryRow}>
+              <View style={[styles.summaryCard, { backgroundColor: C.cardYellow }]}>
+                <Text style={styles.summaryNum}>{todayIn}</Text>
+                <Text style={styles.summaryLbl}>In Today</Text>
+              </View>
+              <View style={[styles.summaryCard, { backgroundColor: C.cardDark }]}>
+                <Text style={[styles.summaryNum, { color: "#FFFFFF" }]}>{todayOut}</Text>
+                <Text style={[styles.summaryLbl, { color: "#8E8E93" }]}>Out Today</Text>
+              </View>
+              <View style={[styles.summaryCard, { backgroundColor: C.cardOrange }]}>
+                <Text style={[styles.summaryNum, { color: "#FFFFFF" }]}>{transactions.length}</Text>
+                <Text style={[styles.summaryLbl, { color: "rgba(255,255,255,0.7)" }]}>Total</Text>
+              </View>
+            </View>
 
-      {/* Filter Pills */}
-      <View style={styles.filterRow}>
-        {(["all", "in", "out"] as const).map((f) => (
-          <Pressable
-            key={f}
-            onPress={() => {
-              Haptics.selectionAsync();
-              setFilter(f);
-            }}
-            style={[styles.pill, filter === f && styles.pillActive]}
-          >
-            <Text style={[styles.pillText, filter === f && styles.pillTextActive]}>
-              {f === "all" ? "All" : f === "in" ? "In" : "Out"}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {isLoading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={C.tint} />
-        </View>
-      ) : (
-        <FlatList
-          data={flatData}
-          keyExtractor={(item, idx) =>
-            item.type === "header" ? `h-${item.title}` : `t-${item.item.id}`
+            {/* Filter Pills */}
+            <View style={styles.filterRow}>
+              {(["all", "in", "out"] as const).map((f) => (
+                <Pressable
+                  key={f}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setFilter(f);
+                  }}
+                  style={[styles.pill, filter === f && styles.pillActive]}
+                >
+                  <Text style={[styles.pillText, filter === f && styles.pillTextActive]}>
+                    {f === "all" ? "All" : f === "in" ? "Stock In" : "Stock Out"}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        }
+        renderItem={({ item }) => {
+          if (item.type === "header") {
+            return <Text style={styles.sectionHeader}>{item.title}</Text>;
           }
-          renderItem={({ item }) => {
-            if (item.type === "header") {
-              return <Text style={styles.sectionHeader}>{item.title}</Text>;
-            }
-            return <TransactionRow item={item.item} />;
-          }}
-          contentContainerStyle={[
-            styles.list,
-            flatData.length === 0 && styles.listEmpty,
-            { paddingBottom: Platform.OS === "web" ? 120 : 100 + insets.bottom },
-          ]}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={C.tint} />
-          }
-          ListEmptyComponent={
+          return <TxCard item={item.item} />;
+        }}
+        ListEmptyComponent={
+          isLoading ? (
+            <View style={styles.centered}>
+              <ActivityIndicator size="large" color={C.tint} />
+            </View>
+          ) : (
             <View style={styles.emptyState}>
-              <View style={styles.emptyIcon}>
+              <View style={styles.emptyBox}>
                 <Feather name="clock" size={28} color={C.textMuted} />
               </View>
               <Text style={styles.emptyTitle}>No transactions yet</Text>
               <Text style={styles.emptyText}>Start tracking material movements</Text>
             </View>
-          }
-        />
-      )}
+          )
+        }
+      />
     </View>
   );
 }
@@ -188,17 +216,18 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.background,
   },
+  listContent: {},
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
     paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: 14,
+    paddingBottom: 20,
   },
   title: {
-    fontSize: 24,
-    fontWeight: "700",
+    fontSize: 32,
+    fontWeight: "800",
     color: C.text,
     fontFamily: "Inter_700Bold",
   },
@@ -206,121 +235,133 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: C.textMuted,
     fontFamily: "Inter_400Regular",
-    marginTop: 2,
+    marginTop: 3,
   },
   addBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 42,
+    height: 42,
+    borderRadius: 12,
     backgroundColor: C.tint,
     alignItems: "center",
     justifyContent: "center",
+    marginTop: 4,
   },
-  divider: {
-    height: 1,
-    backgroundColor: C.borderLight,
-    marginHorizontal: 20,
+  summaryRow: {
+    flexDirection: "row",
+    paddingHorizontal: 20,
+    gap: 10,
+    marginBottom: 20,
+  },
+  summaryCard: {
+    flex: 1,
+    borderRadius: 16,
+    padding: 14,
+    gap: 4,
+  },
+  summaryNum: {
+    fontSize: 28,
+    fontWeight: "800",
+    color: C.tint,
+    fontFamily: "Inter_700Bold",
+  },
+  summaryLbl: {
+    fontSize: 10,
+    color: "rgba(0,0,0,0.45)",
+    fontFamily: "Inter_500Medium",
+    fontWeight: "500",
   },
   filterRow: {
     flexDirection: "row",
     paddingHorizontal: 20,
-    paddingVertical: 12,
     gap: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: C.borderLight,
+    marginBottom: 16,
   },
   pill: {
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 8,
     backgroundColor: C.surface,
   },
   pillActive: {
     backgroundColor: C.tint,
   },
   pillText: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: "Inter_500Medium",
-    color: C.textSecondary,
+    color: C.textMuted,
   },
   pillTextActive: {
-    color: "#fff",
-  },
-  list: {
-    paddingHorizontal: 20,
-    paddingTop: 4,
-  },
-  listEmpty: {
-    flex: 1,
+    color: C.background,
+    fontFamily: "Inter_600SemiBold",
   },
   sectionHeader: {
     fontSize: 11,
-    fontWeight: "600",
-    fontFamily: "Inter_600SemiBold",
+    fontWeight: "700",
     color: C.textMuted,
-    textTransform: "uppercase",
+    fontFamily: "Inter_700Bold",
     letterSpacing: 0.8,
-    marginTop: 20,
-    marginBottom: 4,
+    textTransform: "uppercase",
+    marginTop: 16,
+    marginBottom: 8,
+    paddingHorizontal: 20,
   },
-  row: {
+  txCard: {
+    marginHorizontal: 20,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 10,
+    gap: 6,
+  },
+  txCardTop: {
     flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 13,
-    gap: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: C.borderLight,
   },
-  rowIndicator: {
-    width: 3,
-    height: 36,
-    borderRadius: 2,
+  txTypeBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
   },
-  rowContent: {
-    flex: 1,
+  txTypeText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: C.tint,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.5,
   },
-  rowMaterial: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: C.text,
-    fontFamily: "Inter_500Medium",
-  },
-  rowNote: {
-    fontSize: 12,
-    color: C.textMuted,
+  txTime: {
+    fontSize: 11,
     fontFamily: "Inter_400Regular",
+  },
+  txMaterial: {
+    fontSize: 16,
+    fontWeight: "700",
+    fontFamily: "Inter_700Bold",
     marginTop: 2,
   },
-  rowRight: {
-    alignItems: "flex-end",
-    gap: 2,
-  },
-  qty: {
-    fontSize: 16,
-    fontWeight: "600",
-    fontFamily: "Inter_600SemiBold",
-  },
-  rowDate: {
-    fontSize: 11,
-    color: C.textMuted,
+  txNote: {
+    fontSize: 12,
     fontFamily: "Inter_400Regular",
   },
+  txQty: {
+    fontSize: 20,
+    fontWeight: "800",
+    fontFamily: "Inter_700Bold",
+    marginTop: 4,
+  },
   centered: {
-    flex: 1,
+    paddingTop: 60,
     alignItems: "center",
-    justifyContent: "center",
   },
   emptyState: {
-    flex: 1,
+    paddingTop: 60,
     alignItems: "center",
-    justifyContent: "center",
-    paddingTop: 80,
     gap: 8,
   },
-  emptyIcon: {
+  emptyBox: {
     width: 64,
     height: 64,
-    borderRadius: 20,
+    borderRadius: 18,
     backgroundColor: C.surface,
     alignItems: "center",
     justifyContent: "center",
@@ -328,9 +369,9 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 16,
-    fontWeight: "600",
+    fontWeight: "700",
     color: C.text,
-    fontFamily: "Inter_600SemiBold",
+    fontFamily: "Inter_700Bold",
   },
   emptyText: {
     fontSize: 13,

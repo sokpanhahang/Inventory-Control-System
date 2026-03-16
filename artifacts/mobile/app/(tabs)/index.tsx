@@ -10,6 +10,7 @@ import {
   RefreshControl,
   ActivityIndicator,
   Image,
+  ScrollView,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,39 +23,34 @@ import type { Material } from "@/lib/types";
 
 const C = Colors.light;
 
-function StatusDot({ current, min }: { current: number; min: number }) {
-  const isEmpty = current === 0;
-  const isLow = current <= min;
-  const color = isEmpty ? C.danger : isLow ? C.warning : C.success;
-  return <View style={[styles.dot, { backgroundColor: color }]} />;
-}
-
-function MaterialCard({ item, onPress }: { item: Material; onPress: () => void }) {
-  const isLow = item.currentStock <= item.minStock;
+function MaterialRow({ item, onPress }: { item: Material; onPress: () => void }) {
   const isEmpty = item.currentStock === 0;
+  const isLow = item.currentStock <= item.minStock;
+  const statusColor = isEmpty ? C.danger : isLow ? C.warning : C.success;
+
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={({ pressed }) => [styles.matRow, pressed && { opacity: 0.7 }]}
     >
-      {item.imageBase64 ? (
-        <Image source={{ uri: item.imageBase64 }} style={styles.cardImage} />
-      ) : (
-        <View style={[styles.cardThumb, isEmpty ? styles.thumbEmpty : isLow ? styles.thumbLow : styles.thumbOk]}>
-          <Feather name="box" size={18} color={isEmpty ? C.danger : isLow ? C.warning : C.tint} />
-        </View>
-      )}
-      <View style={styles.cardBody}>
-        <Text style={styles.cardName} numberOfLines={1}>{item.name}</Text>
+      <View style={styles.matThumb}>
+        {item.imageBase64 ? (
+          <Image source={{ uri: item.imageBase64 }} style={styles.matImg} />
+        ) : (
+          <Feather name="box" size={20} color={C.textMuted} />
+        )}
+      </View>
+      <View style={styles.matInfo}>
+        <Text style={styles.matName} numberOfLines={1}>{item.name}</Text>
         {item.category ? (
-          <Text style={styles.cardCategory}>{item.category}</Text>
+          <Text style={styles.matCat}>{item.category}</Text>
         ) : null}
       </View>
-      <View style={styles.cardRight}>
-        <Text style={styles.stockNum}>{item.currentStock}</Text>
-        <Text style={styles.stockUnit}>{item.unit}</Text>
+      <View style={styles.matRight}>
+        <Text style={styles.matStock}>{item.currentStock}</Text>
+        <Text style={styles.matUnit}>{item.unit}</Text>
       </View>
-      <StatusDot current={item.currentStock} min={item.minStock} />
+      <View style={[styles.matDot, { backgroundColor: statusColor }]} />
     </Pressable>
   );
 }
@@ -77,7 +73,9 @@ export default function InventoryScreen() {
       )
     : materials;
 
-  const lowStockCount = materials.filter((m) => m.currentStock <= m.minStock).length;
+  const lowStock = materials.filter((m) => m.currentStock <= m.minStock && m.currentStock > 0);
+  const emptyStock = materials.filter((m) => m.currentStock === 0);
+  const okStock = materials.filter((m) => m.currentStock > m.minStock);
 
   const handleAdd = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -88,93 +86,129 @@ export default function InventoryScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: topPad }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Image
-            source={require("@/assets/images/logo.png")}
-            style={styles.logo}
-            resizeMode="contain"
+      <FlatList
+        data={filtered}
+        keyExtractor={(item) => String(item.id)}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={C.tint} />
+        }
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: Platform.OS === "web" ? 120 : 100 + insets.bottom },
+        ]}
+        ListHeaderComponent={
+          <>
+            {/* Header */}
+            <View style={styles.header}>
+              <View style={styles.headerTop}>
+                <View>
+                  <Image
+                    source={require("@/assets/images/logo.png")}
+                    style={styles.logo}
+                    resizeMode="contain"
+                  />
+                  <Text style={styles.pageLabel}>INVENTORY TRACKING</Text>
+                </View>
+                <Pressable
+                  onPress={handleAdd}
+                  style={({ pressed }) => [styles.addBtn, pressed && { opacity: 0.8 }]}
+                >
+                  <Feather name="plus" size={20} color={C.background} />
+                </Pressable>
+              </View>
+            </View>
+
+            {/* Stat Cards */}
+            <View style={styles.cardsRow}>
+              {/* Yellow Card — Stock OK */}
+              <View style={[styles.bigCard, { backgroundColor: C.cardYellow }]}>
+                <Text style={styles.bigCardLabel}>In Stock</Text>
+                <Text style={styles.bigCardNumber}>{okStock.length}</Text>
+                <View style={styles.bigCardBottom}>
+                  <View style={styles.bigCardStat}>
+                    <Text style={styles.bigCardStatNum}>{lowStock.length}</Text>
+                    <Text style={styles.bigCardStatLabel}>Low</Text>
+                  </View>
+                  <View style={styles.bigCardStat}>
+                    <Text style={styles.bigCardStatNum}>{emptyStock.length}</Text>
+                    <Text style={styles.bigCardStatLabel}>Empty</Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Dark Card — Total */}
+              <View style={[styles.bigCard, { backgroundColor: C.cardDark }]}>
+                <Text style={[styles.bigCardLabel, { color: "#8E8E93" }]}>Total</Text>
+                <Text style={[styles.bigCardNumber, { color: "#FFFFFF" }]}>{materials.length}</Text>
+                <View style={styles.stockDots}>
+                  <View style={styles.dotRow}>
+                    <View style={[styles.dotSmall, { backgroundColor: C.success }]} />
+                    <Text style={styles.dotLabel}>In stock</Text>
+                  </View>
+                  <View style={styles.dotRow}>
+                    <View style={[styles.dotSmall, { backgroundColor: C.warning }]} />
+                    <Text style={styles.dotLabel}>Low stock</Text>
+                  </View>
+                  <View style={styles.dotRow}>
+                    <View style={[styles.dotSmall, { backgroundColor: C.danger }]} />
+                    <Text style={styles.dotLabel}>Empty</Text>
+                  </View>
+                </View>
+              </View>
+            </View>
+
+            {/* Search */}
+            <View style={styles.searchRow}>
+              <View style={styles.searchBox}>
+                <Feather name="search" size={15} color={C.textMuted} />
+                <TextInput
+                  style={styles.searchInput}
+                  placeholder="Search materials..."
+                  placeholderTextColor={C.textMuted}
+                  value={search}
+                  onChangeText={setSearch}
+                  returnKeyType="search"
+                />
+                {search.length > 0 && (
+                  <Pressable onPress={() => setSearch("")}>
+                    <Feather name="x" size={15} color={C.textMuted} />
+                  </Pressable>
+                )}
+              </View>
+            </View>
+
+            <Text style={styles.listLabel}>All Materials</Text>
+          </>
+        }
+        renderItem={({ item }) => (
+          <MaterialRow
+            item={item}
+            onPress={() => {
+              Haptics.selectionAsync();
+              router.push(`/material/${item.id}`);
+            }}
           />
-          <Text style={styles.pageTitle}>GID's INVENTORY TRACKING</Text>
-          <Text style={styles.subtitle}>
-            {materials.length} items
-            {lowStockCount > 0 ? (
-              <Text style={{ color: C.warning }}> · {lowStockCount} low</Text>
-            ) : null}
-          </Text>
-        </View>
-        <Pressable
-          onPress={handleAdd}
-          style={({ pressed }) => [styles.addBtn, pressed && { opacity: 0.7 }]}
-        >
-          <Feather name="plus" size={18} color="#fff" />
-        </Pressable>
-      </View>
-
-      {/* Divider */}
-      <View style={styles.divider} />
-
-      {/* Search */}
-      <View style={styles.searchWrap}>
-        <Feather name="search" size={15} color={C.textMuted} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search materials..."
-          placeholderTextColor={C.textMuted}
-          value={search}
-          onChangeText={setSearch}
-          returnKeyType="search"
-        />
-        {search.length > 0 && (
-          <Pressable onPress={() => setSearch("")}>
-            <Feather name="x" size={15} color={C.textMuted} />
-          </Pressable>
         )}
-      </View>
-
-      {isLoading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={C.tint} />
-        </View>
-      ) : (
-        <FlatList
-          data={filtered}
-          keyExtractor={(item) => String(item.id)}
-          renderItem={({ item }) => (
-            <MaterialCard
-              item={item}
-              onPress={() => {
-                Haptics.selectionAsync();
-                router.push(`/material/${item.id}`);
-              }}
-            />
-          )}
-          contentContainerStyle={[
-            styles.list,
-            filtered.length === 0 && styles.listEmpty,
-            { paddingBottom: Platform.OS === "web" ? 120 : 100 + insets.bottom },
-          ]}
-          showsVerticalScrollIndicator={false}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          refreshControl={
-            <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={C.tint} />
-          }
-          ListEmptyComponent={
+        ItemSeparatorComponent={() => <View style={styles.sep} />}
+        ListEmptyComponent={
+          isLoading ? (
+            <View style={styles.centered}>
+              <ActivityIndicator size="large" color={C.tint} />
+            </View>
+          ) : (
             <View style={styles.emptyState}>
-              <View style={styles.emptyIcon}>
+              <View style={styles.emptyBox}>
                 <Feather name="box" size={28} color={C.textMuted} />
               </View>
-              <Text style={styles.emptyTitle}>
-                {search ? "No results" : "No materials yet"}
-              </Text>
+              <Text style={styles.emptyTitle}>{search ? "No results" : "No materials yet"}</Text>
               <Text style={styles.emptyText}>
-                {search ? "Try a different search term" : "Tap + to add your first material"}
+                {search ? "Try a different search" : "Tap + to add your first material"}
               </Text>
             </View>
-          }
-        />
-      )}
+          )
+        }
+      />
     </View>
   );
 }
@@ -184,153 +218,207 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.background,
   },
+  listContent: {
+    paddingBottom: 40,
+  },
   header: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 20,
+  },
+  headerTop: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 14,
-  },
-  headerLeft: {
-    flex: 1,
-    gap: 2,
+    alignItems: "flex-start",
   },
   logo: {
-    width: 150,
-    height: 44,
+    width: 140,
+    height: 42,
   },
-  pageTitle: {
-    fontSize: 12,
+  pageLabel: {
+    fontSize: 10,
     fontWeight: "700",
-    color: C.tint,
+    color: C.textMuted,
     fontFamily: "Inter_700Bold",
-    letterSpacing: 0.8,
+    letterSpacing: 1.2,
     marginTop: 4,
   },
-  subtitle: {
-    fontSize: 12,
-    color: C.textMuted,
-    fontFamily: "Inter_400Regular",
-    marginTop: 1,
-  },
   addBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 42,
+    height: 42,
+    borderRadius: 12,
     backgroundColor: C.tint,
     alignItems: "center",
     justifyContent: "center",
   },
-  divider: {
-    height: 1,
-    backgroundColor: C.borderLight,
-    marginHorizontal: 20,
+  cardsRow: {
+    flexDirection: "row",
+    paddingHorizontal: 20,
+    gap: 12,
+    marginBottom: 20,
   },
-  searchWrap: {
+  bigCard: {
+    flex: 1,
+    borderRadius: 20,
+    padding: 18,
+    minHeight: 160,
+    justifyContent: "space-between",
+  },
+  bigCardLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "rgba(0,0,0,0.5)",
+    fontFamily: "Inter_600SemiBold",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  bigCardNumber: {
+    fontSize: 52,
+    fontWeight: "800",
+    color: C.tint,
+    fontFamily: "Inter_700Bold",
+    lineHeight: 60,
+  },
+  bigCardBottom: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  bigCardStat: {
+    gap: 1,
+  },
+  bigCardStatNum: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: C.tint,
+    fontFamily: "Inter_700Bold",
+  },
+  bigCardStatLabel: {
+    fontSize: 10,
+    color: "rgba(0,0,0,0.45)",
+    fontFamily: "Inter_400Regular",
+  },
+  stockDots: {
+    gap: 6,
+  },
+  dotRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+  dotSmall: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  dotLabel: {
+    fontSize: 11,
+    color: "#8E8E93",
+    fontFamily: "Inter_400Regular",
+  },
+  searchRow: {
+    paddingHorizontal: 20,
+    marginBottom: 16,
+  },
+  searchBox: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingHorizontal: 20,
+    backgroundColor: C.surface,
+    borderRadius: 12,
+    paddingHorizontal: 14,
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: C.borderLight,
   },
   searchInput: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 14,
     color: C.text,
     fontFamily: "Inter_400Regular",
     paddingVertical: 0,
   },
-  list: {
+  listLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: C.textMuted,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 1,
+    textTransform: "uppercase",
     paddingHorizontal: 20,
-    paddingTop: 8,
+    marginBottom: 8,
   },
-  listEmpty: {
-    flex: 1,
-  },
-  separator: {
-    height: 1,
-    backgroundColor: C.borderLight,
-  },
-  card: {
+  matRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 14,
-    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
     backgroundColor: C.background,
+    gap: 12,
   },
-  cardPressed: {
-    opacity: 0.6,
+  sep: {
+    height: 1,
+    backgroundColor: C.borderLight,
+    marginHorizontal: 20,
   },
-  cardThumb: {
-    width: 42,
-    height: 42,
-    borderRadius: 10,
+  matThumb: {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: C.surface,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
-  thumbOk: { backgroundColor: "#EFF6FF" },
-  thumbLow: { backgroundColor: C.warningLight },
-  thumbEmpty: { backgroundColor: C.dangerLight },
-  cardImage: {
-    width: 42,
-    height: 42,
-    borderRadius: 10,
+  matImg: {
+    width: 46,
+    height: 46,
     resizeMode: "cover",
   },
-  cardBody: {
+  matInfo: {
     flex: 1,
   },
-  cardName: {
-    fontSize: 15,
-    fontWeight: "500",
+  matName: {
+    fontSize: 14,
+    fontWeight: "600",
     color: C.text,
-    fontFamily: "Inter_500Medium",
+    fontFamily: "Inter_600SemiBold",
   },
-  cardCategory: {
+  matCat: {
     fontSize: 12,
     color: C.textMuted,
     fontFamily: "Inter_400Regular",
     marginTop: 2,
   },
-  cardRight: {
+  matRight: {
     alignItems: "flex-end",
   },
-  stockNum: {
-    fontSize: 17,
-    fontWeight: "600",
+  matStock: {
+    fontSize: 18,
+    fontWeight: "700",
     color: C.text,
-    fontFamily: "Inter_600SemiBold",
+    fontFamily: "Inter_700Bold",
   },
-  stockUnit: {
-    fontSize: 11,
+  matUnit: {
+    fontSize: 10,
     color: C.textMuted,
     fontFamily: "Inter_400Regular",
-    marginTop: 1,
   },
-  dot: {
+  matDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
   },
   centered: {
-    flex: 1,
+    paddingTop: 60,
     alignItems: "center",
-    justifyContent: "center",
   },
   emptyState: {
-    flex: 1,
+    paddingTop: 60,
     alignItems: "center",
-    justifyContent: "center",
-    paddingTop: 80,
     gap: 8,
   },
-  emptyIcon: {
+  emptyBox: {
     width: 64,
     height: 64,
-    borderRadius: 20,
+    borderRadius: 18,
     backgroundColor: C.surface,
     alignItems: "center",
     justifyContent: "center",
@@ -338,9 +426,9 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 16,
-    fontWeight: "600",
+    fontWeight: "700",
     color: C.text,
-    fontFamily: "Inter_600SemiBold",
+    fontFamily: "Inter_700Bold",
   },
   emptyText: {
     fontSize: 13,

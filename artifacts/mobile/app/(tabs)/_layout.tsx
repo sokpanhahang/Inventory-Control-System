@@ -42,24 +42,24 @@ function ClassicTabLayout() {
         tabBarInactiveTintColor: colors.tabIconDefault,
         tabBarStyle: {
           position: "absolute",
-          backgroundColor: isIOS ? "transparent" : isDark ? "#0D1B2A" : "#fff",
-          borderTopWidth: isWeb ? 1 : 0,
-          borderTopColor: colors.border,
+          backgroundColor: isIOS ? "transparent" : "#F0EBE1",
+          borderTopWidth: 0,
+          borderTopColor: "transparent",
           elevation: 0,
           ...(isWeb ? { height: 84 } : {}),
         },
         tabBarBackground: () =>
           isIOS ? (
             <BlurView
-              intensity={100}
-              tint={isDark ? "dark" : "light"}
-              style={StyleSheet.absoluteFill}
+              intensity={80}
+              tint="light"
+              style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(240,235,225,0.85)" }]}
             />
           ) : isWeb ? (
             <View
               style={[
                 StyleSheet.absoluteFill,
-                { backgroundColor: isDark ? "#0D1B2A" : "#fff" },
+                { backgroundColor: "#F0EBE1" },
               ]}
             />
           ) : null,
