@@ -1,33 +1,32 @@
 const primary = "#0F4C81";
 const primaryLight = "#1A6DB5";
-const accent = "#00B4A6";
-const accentLight = "#00D9C8";
+const accent = "#16A34A";
 
 export default {
   light: {
-    text: "#0D1B2A",
-    textSecondary: "#4A5568",
-    textMuted: "#9AA5B4",
-    background: "#F7F9FC",
-    surface: "#FFFFFF",
+    text: "#111827",
+    textSecondary: "#6B7280",
+    textMuted: "#9CA3AF",
+    background: "#FFFFFF",
+    surface: "#F9FAFB",
     surfaceElevated: "#FFFFFF",
-    border: "#E2E8F0",
-    borderLight: "#EDF2F7",
+    border: "#E5E7EB",
+    borderLight: "#F3F4F6",
     tint: primary,
     tintLight: primaryLight,
     accent: accent,
-    accentLight: accentLight,
-    tabIconDefault: "#9AA5B4",
+    accentLight: "#DCFCE7",
+    tabIconDefault: "#9CA3AF",
     tabIconSelected: primary,
-    success: "#38A169",
-    successLight: "#C6F6D5",
-    warning: "#D69E2E",
-    warningLight: "#FEFCBF",
-    danger: "#E53E3E",
-    dangerLight: "#FED7D7",
-    stockIn: "#38A169",
-    stockOut: "#E53E3E",
-    lowStock: "#D69E2E",
-    shadow: "rgba(15, 76, 129, 0.1)",
+    success: "#16A34A",
+    successLight: "#DCFCE7",
+    warning: "#D97706",
+    warningLight: "#FEF3C7",
+    danger: "#DC2626",
+    dangerLight: "#FEE2E2",
+    stockIn: "#16A34A",
+    stockOut: "#DC2626",
+    lowStock: "#D97706",
+    shadow: "rgba(0,0,0,0.06)",
   },
 };

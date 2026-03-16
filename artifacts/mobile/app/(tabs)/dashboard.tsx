@@ -8,24 +8,21 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
 import { getMaterials, getTransactions } from "@/lib/api";
 
 const C = Colors.light;
 
-function StatCard({ icon, label, value, color, bg }: {
-  icon: React.ReactNode;
+function StatCard({ label, value, color }: {
   label: string;
   value: string | number;
-  color: string;
-  bg: string;
+  color?: string;
 }) {
   return (
     <View style={styles.statCard}>
-      <View style={[styles.statIcon, { backgroundColor: bg }]}>{icon}</View>
-      <Text style={styles.statValue}>{value}</Text>
+      <Text style={[styles.statValue, color ? { color } : {}]}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
@@ -64,7 +61,7 @@ function CategoryRow({ category, count, total }: {
   const pct = total > 0 ? (count / total) * 100 : 0;
   return (
     <View style={styles.catRow}>
-      <Text style={styles.catName}>{category}</Text>
+      <Text style={styles.catName} numberOfLines={1}>{category}</Text>
       <View style={styles.catBarBg}>
         <View style={[styles.catBarFill, { width: `${pct}%` as any }]} />
       </View>
@@ -114,6 +111,8 @@ export default function DashboardScreen() {
         <Text style={styles.subtitle}>Stock overview</Text>
       </View>
 
+      <View style={styles.divider} />
+
       {isLoading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={C.tint} />
@@ -127,42 +126,23 @@ export default function DashboardScreen() {
           ]}
           contentInsetAdjustmentBehavior="automatic"
         >
-          {/* Stats row */}
-          <View style={styles.statsRow}>
-            <StatCard
-              icon={<MaterialCommunityIcons name="package-variant-closed" size={20} color={C.tint} />}
-              label="Total Items"
-              value={totalMaterials}
-              color={C.tint}
-              bg="#EBF4FF"
-            />
-            <StatCard
-              icon={<Feather name="alert-triangle" size={20} color={C.warning} />}
-              label="Low Stock"
-              value={lowStock.length}
-              color={C.warning}
-              bg={C.warningLight}
-            />
-            <StatCard
-              icon={<Feather name="x-circle" size={20} color={C.danger} />}
-              label="Empty"
-              value={emptyStock.length}
-              color={C.danger}
-              bg={C.dangerLight}
-            />
-            <StatCard
-              icon={<Feather name="activity" size={20} color={C.accent} />}
-              label="Today"
-              value={todayTx.length}
-              color={C.accent}
-              bg="#E6FAF9"
-            />
+          {/* Stats */}
+          <View style={styles.statsGrid}>
+            <StatCard label="Total Items" value={totalMaterials} />
+            <StatCard label="Low Stock" value={lowStock.length} color={lowStock.length > 0 ? C.warning : C.text} />
+            <StatCard label="Empty" value={emptyStock.length} color={emptyStock.length > 0 ? C.danger : C.text} />
+            <StatCard label="Today" value={todayTx.length} color={C.tint} />
           </View>
 
-          {/* Low Stock Items */}
+          <View style={styles.statsRowDivider} />
+
+          {/* Needs Attention */}
           {(lowStock.length > 0 || emptyStock.length > 0) && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Needs Attention</Text>
+              <View style={styles.sectionHeader}>
+                <Feather name="alert-circle" size={13} color={C.warning} />
+                <Text style={styles.sectionTitle}>Needs Attention</Text>
+              </View>
               {[...emptyStock, ...lowStock].map((m) => (
                 <LowStockItem
                   key={m.id}
@@ -177,29 +157,21 @@ export default function DashboardScreen() {
 
           {/* Today's Activity */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Today's Activity</Text>
+            <View style={styles.sectionHeader}>
+              <Feather name="activity" size={13} color={C.textMuted} />
+              <Text style={styles.sectionTitle}>Today's Activity</Text>
+            </View>
             {todayTx.length === 0 ? (
               <View style={styles.noActivity}>
-                <Feather name="inbox" size={32} color={C.border} />
                 <Text style={styles.noActivityText}>No transactions today</Text>
               </View>
             ) : (
               todayTx.slice(0, 5).map((t) => (
                 <View key={t.id} style={styles.txRow}>
-                  <View
-                    style={[
-                      styles.txDot,
-                      { backgroundColor: t.type === "in" ? C.stockIn : C.stockOut },
-                    ]}
-                  />
+                  <View style={[styles.txBar, { backgroundColor: t.type === "in" ? C.stockIn : C.stockOut }]} />
                   <Text style={styles.txName} numberOfLines={1}>{t.materialName}</Text>
-                  <Text
-                    style={[
-                      styles.txQty,
-                      { color: t.type === "in" ? C.stockIn : C.stockOut },
-                    ]}
-                  >
-                    {t.type === "in" ? "+" : "-"}{t.quantity}
+                  <Text style={[styles.txQty, { color: t.type === "in" ? C.stockIn : C.stockOut }]}>
+                    {t.type === "in" ? "+" : "−"}{t.quantity}
                   </Text>
                 </View>
               ))
@@ -209,14 +181,12 @@ export default function DashboardScreen() {
           {/* Categories */}
           {categories.length > 0 && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>By Category</Text>
+              <View style={styles.sectionHeader}>
+                <Feather name="grid" size={13} color={C.textMuted} />
+                <Text style={styles.sectionTitle}>By Category</Text>
+              </View>
               {categories.map(([cat, count]) => (
-                <CategoryRow
-                  key={cat}
-                  category={cat}
-                  count={count}
-                  total={totalMaterials}
-                />
+                <CategoryRow key={cat} category={cat} count={count} total={totalMaterials} />
               ))}
             </View>
           )}
@@ -233,20 +203,25 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 20,
-    paddingBottom: 16,
-    paddingTop: 8,
+    paddingTop: 16,
+    paddingBottom: 14,
   },
   title: {
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: "700",
     color: C.text,
     fontFamily: "Inter_700Bold",
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: C.textMuted,
     fontFamily: "Inter_400Regular",
     marginTop: 2,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: C.borderLight,
+    marginHorizontal: 20,
   },
   centered: {
     flex: 1,
@@ -255,31 +230,22 @@ const styles = StyleSheet.create({
   },
   scroll: {
     paddingHorizontal: 20,
-    gap: 16,
+    paddingTop: 20,
+    gap: 24,
   },
-  statsRow: {
+  statsGrid: {
     flexDirection: "row",
-    gap: 10,
+    gap: 0,
   },
   statCard: {
     flex: 1,
-    backgroundColor: C.surface,
-    borderRadius: 14,
-    padding: 14,
     alignItems: "center",
-    gap: 6,
-    borderWidth: 1,
-    borderColor: C.borderLight,
-  },
-  statIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
+    paddingVertical: 16,
+    borderRightWidth: 1,
+    borderRightColor: C.borderLight,
   },
   statValue: {
-    fontSize: 22,
+    fontSize: 28,
     fontWeight: "700",
     color: C.text,
     fontFamily: "Inter_700Bold",
@@ -288,23 +254,29 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: C.textMuted,
     fontFamily: "Inter_400Regular",
+    marginTop: 4,
     textAlign: "center",
   },
+  statsRowDivider: {
+    height: 1,
+    backgroundColor: C.borderLight,
+    marginTop: -24,
+  },
   section: {
-    backgroundColor: C.surface,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: C.borderLight,
-    gap: 12,
+    gap: 14,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   sectionTitle: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: "600",
-    color: C.textSecondary,
+    color: C.textMuted,
     fontFamily: "Inter_600SemiBold",
     textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
   },
   lowItem: {
     gap: 6,
@@ -327,19 +299,17 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   barBg: {
-    height: 6,
+    height: 3,
     backgroundColor: C.borderLight,
-    borderRadius: 3,
+    borderRadius: 2,
     overflow: "hidden",
   },
   barFill: {
     height: "100%",
-    borderRadius: 3,
+    borderRadius: 2,
   },
   noActivity: {
-    alignItems: "center",
-    paddingVertical: 20,
-    gap: 8,
+    paddingVertical: 8,
   },
   noActivityText: {
     fontSize: 13,
@@ -350,11 +320,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+    paddingVertical: 2,
   },
-  txDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+  txBar: {
+    width: 3,
+    height: 20,
+    borderRadius: 2,
   },
   txName: {
     flex: 1,
@@ -364,8 +335,8 @@ const styles = StyleSheet.create({
   },
   txQty: {
     fontSize: 14,
-    fontWeight: "700",
-    fontFamily: "Inter_700Bold",
+    fontWeight: "600",
+    fontFamily: "Inter_600SemiBold",
   },
   catRow: {
     flexDirection: "row",
@@ -373,28 +344,28 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   catName: {
-    width: 90,
+    width: 100,
     fontSize: 13,
     color: C.textSecondary,
     fontFamily: "Inter_400Regular",
   },
   catBarBg: {
     flex: 1,
-    height: 6,
+    height: 3,
     backgroundColor: C.borderLight,
-    borderRadius: 3,
+    borderRadius: 2,
     overflow: "hidden",
   },
   catBarFill: {
     height: "100%",
     backgroundColor: C.tint,
-    borderRadius: 3,
+    borderRadius: 2,
   },
   catCount: {
     width: 24,
     fontSize: 13,
     fontWeight: "600",
-    color: C.textSecondary,
+    color: C.text,
     fontFamily: "Inter_600SemiBold",
     textAlign: "right",
   },

@@ -40,13 +40,7 @@ function TransactionRow({ item }: { item: Transaction }) {
   const isIn = item.type === "in";
   return (
     <View style={styles.row}>
-      <View style={[styles.typeIcon, { backgroundColor: isIn ? C.successLight : C.dangerLight }]}>
-        <Feather
-          name={isIn ? "arrow-down-circle" : "arrow-up-circle"}
-          size={20}
-          color={isIn ? C.stockIn : C.stockOut}
-        />
-      </View>
+      <View style={[styles.rowIndicator, { backgroundColor: isIn ? C.stockIn : C.stockOut }]} />
       <View style={styles.rowContent}>
         <Text style={styles.rowMaterial} numberOfLines={1}>{item.materialName}</Text>
         {item.note ? (
@@ -55,7 +49,7 @@ function TransactionRow({ item }: { item: Transaction }) {
       </View>
       <View style={styles.rowRight}>
         <Text style={[styles.qty, { color: isIn ? C.stockIn : C.stockOut }]}>
-          {isIn ? "+" : "-"}{item.quantity}
+          {isIn ? "+" : "−"}{item.quantity}
         </Text>
         <Text style={styles.rowDate}>{formatDate(item.createdAt)}</Text>
       </View>
@@ -112,6 +106,7 @@ export default function HistoryScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: topPad }]}>
+      {/* Header */}
       <View style={styles.header}>
         <View>
           <Text style={styles.title}>History</Text>
@@ -122,11 +117,13 @@ export default function HistoryScreen() {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             router.push("/transaction/add");
           }}
-          style={({ pressed }) => [styles.addButton, pressed && { opacity: 0.8 }]}
+          style={({ pressed }) => [styles.addBtn, pressed && { opacity: 0.7 }]}
         >
-          <Feather name="plus" size={20} color="#fff" />
+          <Feather name="plus" size={18} color="#fff" />
         </Pressable>
       </View>
+
+      <View style={styles.divider} />
 
       {/* Filter Pills */}
       <View style={styles.filterRow}>
@@ -140,7 +137,7 @@ export default function HistoryScreen() {
             style={[styles.pill, filter === f && styles.pillActive]}
           >
             <Text style={[styles.pillText, filter === f && styles.pillTextActive]}>
-              {f === "all" ? "All" : f === "in" ? "Check In" : "Check Out"}
+              {f === "all" ? "All" : f === "in" ? "In" : "Out"}
             </Text>
           </Pressable>
         ))}
@@ -169,15 +166,13 @@ export default function HistoryScreen() {
           ]}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl
-              refreshing={isRefetching}
-              onRefresh={refetch}
-              tintColor={C.tint}
-            />
+            <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={C.tint} />
           }
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Feather name="clock" size={52} color={C.border} />
+              <View style={styles.emptyIcon}>
+                <Feather name="clock" size={28} color={C.textMuted} />
+              </View>
               <Text style={styles.emptyTitle}>No transactions yet</Text>
               <Text style={styles.emptyText}>Start tracking material movements</Text>
             </View>
@@ -198,51 +193,50 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 20,
-    paddingBottom: 12,
-    paddingTop: 8,
+    paddingTop: 16,
+    paddingBottom: 14,
   },
   title: {
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: "700",
     color: C.text,
     fontFamily: "Inter_700Bold",
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: C.textMuted,
     fontFamily: "Inter_400Regular",
     marginTop: 2,
   },
-  addButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+  addBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: C.tint,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: C.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 4,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: C.borderLight,
+    marginHorizontal: 20,
   },
   filterRow: {
     flexDirection: "row",
     paddingHorizontal: 20,
+    paddingVertical: 12,
     gap: 8,
-    marginBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: C.borderLight,
   },
   pill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 6,
     backgroundColor: C.surface,
-    borderWidth: 1,
-    borderColor: C.border,
   },
   pillActive: {
     backgroundColor: C.tint,
-    borderColor: C.tint,
   },
   pillText: {
     fontSize: 13,
@@ -254,46 +248,42 @@ const styles = StyleSheet.create({
   },
   list: {
     paddingHorizontal: 20,
+    paddingTop: 4,
   },
   listEmpty: {
     flex: 1,
   },
   sectionHeader: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "600",
     fontFamily: "Inter_600SemiBold",
     color: C.textMuted,
     textTransform: "uppercase",
     letterSpacing: 0.8,
-    marginTop: 16,
-    marginBottom: 8,
+    marginTop: 20,
+    marginBottom: 4,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: C.surface,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: C.borderLight,
+    paddingVertical: 13,
     gap: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: C.borderLight,
   },
-  typeIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
+  rowIndicator: {
+    width: 3,
+    height: 36,
+    borderRadius: 2,
   },
   rowContent: {
     flex: 1,
   },
   rowMaterial: {
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: "500",
     color: C.text,
-    fontFamily: "Inter_600SemiBold",
+    fontFamily: "Inter_500Medium",
   },
   rowNote: {
     fontSize: 12,
@@ -307,8 +297,8 @@ const styles = StyleSheet.create({
   },
   qty: {
     fontSize: 16,
-    fontWeight: "700",
-    fontFamily: "Inter_700Bold",
+    fontWeight: "600",
+    fontFamily: "Inter_600SemiBold",
   },
   rowDate: {
     fontSize: 11,
@@ -324,19 +314,28 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
     paddingTop: 80,
+    gap: 8,
+  },
+  emptyIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    backgroundColor: C.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
   },
   emptyTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "600",
-    color: C.textSecondary,
+    color: C.text,
     fontFamily: "Inter_600SemiBold",
-    marginTop: 8,
   },
   emptyText: {
-    fontSize: 14,
+    fontSize: 13,
     color: C.textMuted,
     fontFamily: "Inter_400Regular",
+    textAlign: "center",
   },
 });
